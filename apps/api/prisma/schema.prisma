@@ -1,0 +1,242 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "cjs"
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum LifeArea {
+  health
+  study
+  career
+  finance
+  relationships
+  personal
+}
+
+enum GoalStatus {
+  active
+  paused
+  done
+  dropped
+}
+
+enum HabitFrequency {
+  daily
+  specific_days
+  times_per_week
+}
+
+enum HabitType {
+  boolean
+  quantitative
+}
+
+model User {
+  id               Int       @id @default(1)
+  email            String    @unique
+  passwordHash     String
+  timeZone         String    @default("Asia/Bishkek")
+  morningReminder  String    @default("08:00") @db.VarChar(5)
+  eveningReminder  String    @default("20:00") @db.VarChar(5)
+  pomodoroFocusMin Int       @default(25)
+  pomodoroBreakMin Int       @default(5)
+  demoSeededAt     DateTime? @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @db.Timestamptz(3)
+
+  sessions      AuthSession[]
+  goals         Goal[]
+  tasks         Task[]
+  habits        Habit[]
+  dailyEntries  DailyEntry[]
+  focusSessions FocusSession[]
+  weeklyReviews WeeklyReview[]
+}
+
+model AuthSession {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    Int
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model Goal {
+  id          String     @id @default(cuid())
+  userId      Int
+  title       String
+  description String     @default("")
+  why         String     @default("")
+  area        LifeArea
+  deadline    DateTime?  @db.Date
+  status      GoalStatus @default(active)
+  color       String     @default("#6552BA") @db.VarChar(7)
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @db.Timestamptz(3)
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  milestones Milestone[]
+  keyResults KeyResult[]
+  tasks      Task[]
+  habits     Habit[]
+
+  @@index([userId, status, area])
+}
+
+model Milestone {
+  id      String    @id @default(cuid())
+  goalId  String
+  title   String
+  dueDate DateTime? @db.Date
+  done    Boolean   @default(false)
+  doneAt  DateTime? @db.Timestamptz(3)
+
+  goal  Goal   @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  tasks Task[]
+
+  @@index([goalId, dueDate])
+}
+
+model KeyResult {
+  id           String   @id @default(cuid())
+  goalId       String
+  title        String
+  currentValue Float    @default(0)
+  targetValue  Float
+  unit         String
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  goal    Goal                @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  history KeyResultSnapshot[]
+
+  @@index([goalId])
+}
+
+model KeyResultSnapshot {
+  id          String   @id @default(cuid())
+  keyResultId String
+  value       Float
+  recordedAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  keyResult KeyResult @relation(fields: [keyResultId], references: [id], onDelete: Cascade)
+
+  @@index([keyResultId, recordedAt])
+}
+
+model Task {
+  id          String    @id @default(cuid())
+  userId      Int
+  title       String
+  goalId      String?
+  milestoneId String?
+  date        DateTime? @db.Date
+  priority    Int       @default(2)
+  estimateMin Int?
+  done        Boolean   @default(false)
+  doneAt      DateTime? @db.Timestamptz(3)
+  isTop3      Boolean   @default(false)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goal          Goal?          @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  milestone     Milestone?     @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  focusSessions FocusSession[]
+
+  @@index([userId, date, done])
+  @@index([goalId])
+  @@index([milestoneId])
+}
+
+model Habit {
+  id           String         @id @default(cuid())
+  userId       Int
+  goalId       String?
+  title        String
+  frequency    HabitFrequency @default(daily)
+  daysOfWeek   Int[]          @default([])
+  timesPerWeek Int?
+  type         HabitType      @default(boolean)
+  targetValue  Float?
+  unit         String?
+  reminderTime String?        @db.VarChar(5)
+  createdAt    DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime       @updatedAt @db.Timestamptz(3)
+
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goal Goal?      @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  logs HabitLog[]
+
+  @@index([userId])
+  @@index([goalId])
+}
+
+model HabitLog {
+  id      String   @id @default(cuid())
+  habitId String
+  date    DateTime @db.Date
+  value   Float
+
+  habit Habit @relation(fields: [habitId], references: [id], onDelete: Cascade)
+
+  @@unique([habitId, date])
+}
+
+model DailyEntry {
+  id                 String    @id @default(cuid())
+  userId             Int
+  date               DateTime  @db.Date
+  intention          String?
+  energy             Int?
+  morningCompletedAt DateTime? @db.Timestamptz(3)
+  rating             Int?
+  wins               String?
+  obstacles          String?
+  gratitude          String?
+  lesson             String?
+  eveningCompletedAt DateTime? @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+}
+
+model FocusSession {
+  id          String   @id @default(cuid())
+  userId      Int
+  taskId      String?
+  startedAt   DateTime @db.Timestamptz(3)
+  durationMin Int
+  completed   Boolean  @default(false)
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task Task? @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([userId, startedAt])
+  @@index([taskId])
+}
+
+model WeeklyReview {
+  id            String   @id @default(cuid())
+  userId        Int
+  weekStart     DateTime @db.Date
+  wins          String
+  problems      String
+  lessons       String
+  nextWeekFocus String
+  rating        Int
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, weekStart])
+}

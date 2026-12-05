@@ -1,0 +1,28 @@
+{
+  "name": "wex",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.28.2",
+  "engines": {
+    "node": "^22.18.0 || >=24.11.0"
+  },
+  "scripts": {
+    "dev": "pnpm db:generate && pnpm --parallel --filter './apps/*' run dev",
+    "build": "pnpm -r run build",
+    "lint": "pnpm -r run lint",
+    "typecheck": "pnpm -r run typecheck",
+    "format": "prettier --write --ignore-unknown .",
+    "format:check": "prettier --check --ignore-unknown .",
+    "db:generate": "pnpm --filter @wex/api db:generate",
+    "db:migrate": "pnpm --filter @wex/api db:migrate",
+    "db:migrate:dev": "pnpm --filter @wex/api db:migrate:dev",
+    "db:seed": "pnpm --filter @wex/api db:seed",
+    "test": "pnpm --filter @wex/api test",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0",
+    "dotenv": "^17.2.0",
+    "prettier": "^3.6.0"
+  }
+}
